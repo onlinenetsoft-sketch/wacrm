@@ -92,7 +92,31 @@ export async function POST(request: Request) {
       template_name,
       template_language,
       template_params,
+      broadcast_id,
     } = body
+
+    if (typeof broadcast_id === 'string' && broadcast_id.length > 0) {
+      const { data: broadcast, error: broadcastError } = await supabase
+        .from('broadcasts')
+        .select('id, status')
+        .eq('id', broadcast_id)
+        .eq('account_id', accountId)
+        .maybeSingle()
+
+      if (broadcastError || !broadcast) {
+        return NextResponse.json(
+          { error: 'Broadcast not found' },
+          { status: 404 },
+        )
+      }
+
+      if (broadcast.status !== 'sending') {
+        return NextResponse.json(
+          { error: 'Broadcast has been stopped or completed' },
+          { status: 409 },
+        )
+      }
+    }
 
     // Normalize to a list of {phone, params} regardless of shape.
     let recipients: NewRecipient[]

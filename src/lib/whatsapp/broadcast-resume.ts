@@ -116,6 +116,7 @@ export interface ResumePlan {
 interface RecipientRow {
   id: string;
   template_params: unknown;
+  error_message?: string | null;
   contact: { phone?: string | null } | { phone?: string | null }[] | null;
 }
 
@@ -171,7 +172,7 @@ export async function planBroadcastResume(
       error: recError,
     } = await db
       .from('broadcast_recipients')
-      .select('id, template_params, contact:contacts(phone)', { count: 'exact' })
+      .select('id, template_params, error_message, contact:contacts(phone)', { count: 'exact' })
       .eq('broadcast_id', broadcastId)
       .in('status', statuses)
       // Oldest first, so repeated capped passes chew through the backlog
@@ -193,6 +194,8 @@ export async function planBroadcastResume(
     // it failed now: leaving it 'pending' would keep the broadcast in
     // 'sending' forever, which is the very symptom being fixed.
     for (const row of rows) {
+      if (row.error_message === 'Cancelled by agent') continue;
+
       const sanitized = sanitizePhoneForMeta(contactPhone(row) ?? '');
       if (isValidE164(sanitized)) sendable.push(row);
       else unsendable.push(row.id);

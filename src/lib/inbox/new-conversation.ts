@@ -10,23 +10,42 @@ export type NewConversationContact = Pick<
 
 const NEW_CONVERSATION_CONTACT_COLUMNS =
   "id, name, phone, wa_username, wa_user_id, avatar_url";
+const BASIC_CONVERSATION_CONTACT_COLUMNS = "id, name, phone, avatar_url";
+
+function isMissingWhatsAppIdentityColumn(error: { message: string }) {
+  return (
+    /wa_username|wa_user_id/.test(error.message) &&
+    /column|schema cache|not found/i.test(error.message)
+  );
+}
 
 export async function searchNewConversationContacts(
   db: SupabaseClient,
   accountId: string,
   rawSearch: string,
 ): Promise<NewConversationContact[]> {
-  let query = db
-    .from("contacts")
-    .select(NEW_CONVERSATION_CONTACT_COLUMNS)
-    .eq("account_id", accountId)
-    .order("name")
-    .limit(CONTACT_PICKER_LIMIT);
   const filter = contactSearchFilter(rawSearch);
-  if (filter) query = query.or(filter);
-  const { data, error } = await query;
+
+  async function search(
+    columns: string,
+  ): Promise<{ data: unknown; error: { message: string } | null }> {
+    let query = db
+      .from("contacts")
+      .select(columns)
+      .eq("account_id", accountId)
+      .order("name")
+      .limit(CONTACT_PICKER_LIMIT);
+    if (filter) query = query.or(filter);
+    const { data, error } = await query;
+    return { data, error };
+  }
+
+  let { data, error } = await search(NEW_CONVERSATION_CONTACT_COLUMNS);
+  if (error && isMissingWhatsAppIdentityColumn(error)) {
+    ({ data, error } = await search(BASIC_CONVERSATION_CONTACT_COLUMNS));
+  }
   if (error) throw new Error(error.message);
-  return (data ?? []) as NewConversationContact[];
+  return (Array.isArray(data) ? data : []) as NewConversationContact[];
 }
 
 export async function findContactConversationId(

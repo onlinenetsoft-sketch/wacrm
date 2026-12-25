@@ -11,12 +11,17 @@ interface RecordedCall {
   args: unknown[];
 }
 
-function fakeDb(result: { data: unknown; error: { message: string } | null }) {
+function fakeDb(
+  result: { data: unknown; error: { message: string } | null },
+  fallbackResult?: { data: unknown; error: { message: string } | null },
+) {
   const calls: RecordedCall[] = [];
   const builder: Record<string, unknown> = {};
+  let selectedColumns = "";
   for (const method of ["select", "eq", "order", "limit", "or"]) {
     builder[method] = (...args: unknown[]) => {
       calls.push({ method, args });
+      if (method === "select") selectedColumns = String(args[0]);
       return builder;
     };
   }
@@ -27,7 +32,12 @@ function fakeDb(result: { data: unknown; error: { message: string } | null }) {
   builder.then = (
     resolve: (value: unknown) => unknown,
     reject: (reason: unknown) => unknown,
-  ) => Promise.resolve(result).then(resolve, reject);
+  ) =>
+    Promise.resolve(
+      fallbackResult && selectedColumns === "id, name, phone, avatar_url"
+        ? fallbackResult
+        : result,
+    ).then(resolve, reject);
   const db = {
     from(table: string) {
       calls.push({ method: "from", args: [table] });
@@ -68,6 +78,30 @@ describe("searchNewConversationContacts", () => {
     await expect(
       searchNewConversationContacts(db, "acct-1", ""),
     ).rejects.toThrow("boom");
+  });
+
+  it("retries without optional identity fields when the schema cache is behind", async () => {
+    const { db, calls } = fakeDb(
+      {
+        data: null,
+        error: {
+          message:
+            "Could not find the 'wa_username' column of 'contacts' in the schema cache",
+        },
+      },
+      { data: [{ id: "c1", name: "Ana", phone: "+1555" }], error: null },
+    );
+
+    await expect(searchNewConversationContacts(db, "acct-1", "")).resolves.toEqual([
+      { id: "c1", name: "Ana", phone: "+1555" },
+    ]);
+    expect(calls.filter((call) => call.method === "select")).toEqual([
+      {
+        method: "select",
+        args: ["id, name, phone, wa_username, wa_user_id, avatar_url"],
+      },
+      { method: "select", args: ["id, name, phone, avatar_url"] },
+    ]);
   });
 });
 

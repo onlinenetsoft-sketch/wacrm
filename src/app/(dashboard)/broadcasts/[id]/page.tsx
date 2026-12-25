@@ -203,6 +203,16 @@ export default function BroadcastDetailPage() {
     fetchData();
   }, [fetchData]);
 
+  useEffect(() => {
+    if (broadcast?.status !== 'sending') return;
+
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void fetchData();
+    }, 5_000);
+
+    return () => window.clearInterval(timer);
+  }, [broadcast?.status, fetchData]);
+
   const filteredRecipients = useMemo(
     () =>
       statusFilter === 'all'
@@ -327,7 +337,9 @@ export default function BroadcastDetailPage() {
   const status = getBroadcastStatus(broadcast.status);
 
   const pendingCount = recipients.filter((r) => r.status === 'pending').length;
-  const retryableCount = recipients.filter((r) => r.status === 'failed').length;
+  const retryableCount = recipients.filter(
+    (r) => r.status === 'failed' && r.error_message !== 'Cancelled by agent',
+  ).length;
   // A campaign whose tab went away sits in 'sending' with recipients
   // still pending and nothing left to move them. Name that state rather
   // than leaving a permanently pulsing "sending" badge.

@@ -407,8 +407,16 @@ function InboxPageInner() {
       }
     };
     document.addEventListener("visibilitychange", onVisibility);
+
+    const pollTimer = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        setResyncToken((n) => n + 1);
+      }
+    }, 10_000);
+
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
+      window.clearInterval(pollTimer);
     };
   }, []);
 
