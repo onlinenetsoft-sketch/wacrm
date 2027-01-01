@@ -73,10 +73,9 @@ export interface ResolvedTemplate {
    */
   malformed: boolean;
   /**
-   * The language code to send to Meta: the caller's when they named
-   * one, otherwise the matched row's, otherwise `en_US`. Callers that
-   * pinned `en_US` unconditionally could not send an `en` template at
-   * all — Meta rejects the pair as a missing translation.
+   * The language code to send to Meta: the matched row's canonical code
+   * when available, otherwise the caller's code or `en_US`. Meta rejects
+   * a regional code that does not exactly match the template translation.
    */
   language: string;
 }
@@ -149,7 +148,7 @@ export async function resolveTemplateRow(
   return {
     row: chosen,
     malformed: false,
-    language: requestedLanguage || chosen.language || 'en_US',
+    language: chosen.language || requestedLanguage || 'en_US',
   };
 }
 

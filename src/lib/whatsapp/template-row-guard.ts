@@ -9,7 +9,7 @@
  * like a 500 to the user and gives no hint about which row was bad.
  *
  * Catch it at the boundary: assert the few fields the send path
- * actually requires (name + language + body_text — strings) and
+ * actually requires (name + body_text — non-empty strings) and
  * fail fast with a specific message naming the row id.
  *
  * Per-property validators (buttons shape, sample_values shape) live
@@ -26,7 +26,8 @@ export function isMessageTemplate(row: unknown): row is MessageTemplate {
     typeof r.id === 'string' &&
     typeof r.user_id === 'string' &&
     typeof r.name === 'string' &&
-    typeof r.body_text === 'string'
+    typeof r.body_text === 'string' &&
+    r.body_text.trim().length > 0
   );
 }
 

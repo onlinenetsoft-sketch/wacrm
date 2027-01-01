@@ -113,7 +113,7 @@ describe('resolveTemplateRow', () => {
     expect(filters).toEqual({ account_id: 'acct-1', name: 'order_update' });
   });
 
-  it("matches a synced 'en' row when the caller asks for 'en_US' (#483)", async () => {
+  it("sends the matched Meta language when the caller asks for its base-language variant", async () => {
     const resolved = await resolveTemplateRow(
       dbReturning([row({ language: 'en' })]),
       'acct-1',
@@ -121,8 +121,8 @@ describe('resolveTemplateRow', () => {
       'en_US'
     );
     expect(resolved.row?.language).toBe('en');
-    // Caller pinned a language — that is what Meta is sent.
-    expect(resolved.language).toBe('en_US');
+    // The matched row's exact Meta locale is the valid send language.
+    expect(resolved.language).toBe('en');
   });
 
   it("resolves a bare 'en' row when the caller omits the language, and sends 'en'", async () => {
@@ -177,6 +177,17 @@ describe('resolveTemplateRow', () => {
   it('reports a row that matched by name but fails the shape guard', async () => {
     const resolved = await resolveTemplateRow(
       dbReturning([{ id: 'tpl-1', language: 'en_US' /* no body_text */ }]),
+      'acct-1',
+      'order_update',
+      'en_US'
+    );
+    expect(resolved.malformed).toBe(true);
+    expect(resolved.row).toBeNull();
+  });
+
+  it('rejects an approved webhook stub with no synced template body', async () => {
+    const resolved = await resolveTemplateRow(
+      dbReturning([row({ body_text: '' })]),
       'acct-1',
       'order_update',
       'en_US'

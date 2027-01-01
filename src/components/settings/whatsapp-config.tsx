@@ -100,6 +100,12 @@ export function WhatsAppConfig() {
 
   const [phoneNumberId, setPhoneNumberId] = useState('');
   const [wabaId, setWabaId] = useState('');
+  const [webhookUrl, setWebhookUrl] = useState(() => {
+    const configuredWebhookUrl = process.env.NEXT_PUBLIC_WHATSAPP_WEBHOOK_URL?.trim();
+    if (configuredWebhookUrl) return configuredWebhookUrl;
+    const publicSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, '');
+    return publicSiteUrl ? `${publicSiteUrl}/api/whatsapp/webhook` : '';
+  });
   const [accessToken, setAccessToken] = useState('');
   const [verifyToken, setVerifyToken] = useState('');
   const [pin, setPin] = useState('');
@@ -135,10 +141,13 @@ export function WhatsAppConfig() {
   const [registrationProbe, setRegistrationProbe] =
     useState<RegistrationProbe | null>(null);
 
-  const webhookUrl =
-    typeof window !== 'undefined'
-      ? `${window.location.origin}/api/whatsapp/webhook`
-      : '';
+  const webhookUrlNeedsPublicHttps = !webhookUrl.startsWith('https://');
+
+  useEffect(() => {
+    if (!webhookUrl && typeof window !== 'undefined') {
+      setWebhookUrl(`${window.location.origin}/api/whatsapp/webhook`);
+    }
+  }, [webhookUrl]);
 
   const fetchConfig = useCallback(async (acctId: string) => {
     setLoading(true);
@@ -862,9 +871,9 @@ export function WhatsAppConfig() {
               <Label className="text-muted-foreground">{t('webhookUrl')}</Label>
               <div className="flex gap-2">
                 <Input
-                  readOnly
                   value={webhookUrl}
-                  className="bg-muted border-border text-muted-foreground font-mono text-sm"
+                  onChange={(event) => setWebhookUrl(event.target.value)}
+                  className="bg-muted border-border text-foreground font-mono text-sm"
                 />
                 <Button
                   variant="outline"
@@ -875,6 +884,11 @@ export function WhatsAppConfig() {
                   <Copy className="size-4" />
                 </Button>
               </div>
+              {webhookUrlNeedsPublicHttps && (
+                <p className="text-xs text-amber-500">
+                  {t('webhookPublicHttpsWarning')}
+                </p>
+              )}
             </div>
           </CardContent>
         </Card>
